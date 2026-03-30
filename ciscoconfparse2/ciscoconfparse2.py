@@ -1612,11 +1612,10 @@ class ConfigList(UserList):
         idx = None
         syntax = self.syntax
 
-        max_indent = 0
         macro_parent_idx_list = []
-        # a dict of parents, indexed by int() child-indent...
-        parent = None
-        parents_cache = {}
+        # a stack of parents, used to find the parent for a given indent level
+        parents_stack = []
+
         for idx, txt in enumerate(text_list):
 
             if self.debug >= 1:
@@ -1644,29 +1643,22 @@ class ConfigList(UserList):
             if txt[0:11] == "macro name " and syntax == "ios":
                 macro_parent_idx_list.append(obj.linenum)
 
-            parents_cache, parent = self._maintain_bootstrap_parent_cache(parents_cache, indent, max_indent, is_config_line)
+            # If indented, find the parent in the stack...
+            # 1.  From the stack, remove all objects with an indent >= current indent
+            while parents_stack and parents_stack[-1].indent >= indent:
+                parents_stack.pop()
 
-            # If indented, walk backwards and find the parent...
-            # 1.  Assign parent to the child
-            # 2.  Assign child to the parent
-            # 3.  Assign parent's child_indent
-            # 4.  Maintain oldest_ancestor
-            retval, parents_cache, parent = self._build_bootstrap_parent_child(
-                retval,
-                parents_cache,
-                parent,
-                idx,
-                indent,
-                obj,
-                debug,
-            )
+            # 2.  The last object in the stack is the parent
+            if parents_stack:
+                parent = parents_stack[-1]
+                # 3.  Assign parent to the child
+                # 4.  Assign child to the parent
+                # 5.  Assign parent's child_indent
+                self._add_child_to_parent(retval, idx, indent, parent, obj)
 
-            # Handle max_indent
-            if (indent == 0) and is_config_line:
-                # only do this if it's a config line...
-                max_indent = 0
-            elif indent > max_indent:
-                max_indent = indent
+            # 6.  If this is a config line, add it to the stack as a potential parent
+            if is_config_line:
+                parents_stack.append(obj)
 
             retval.append(obj)
 
