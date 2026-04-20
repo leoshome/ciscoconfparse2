@@ -924,21 +924,15 @@ class ConfigList(UserList):
 
     # This method is on ConfigList()
     @logger.catch(reraise=True)
-    def __getattribute__(self, arg) -> Any:
-        """Call arg on ConfigList() object, and if that fails, call arg from the ccp_ref attribute"""
-        # Try a method call on ASAConfigList()
-
+    def __getattr__(self, arg) -> Any:
+        """If an attribute is not found on ConfigList(), try to get it from the ccp_ref attribute"""
         try:
-            return object.__getattribute__(self, arg)
-        except BaseException:
-            calling_function = inspect.stack()[1].function
-            caller = inspect.getframeinfo(inspect.stack()[1][0])
-
             ccp_ref = object.__getattribute__(self, "ccp_ref")
-            ccp_method = ccp_ref.__getattribute__(arg)
-            message = f"""{ccp_ref} doesn't have an attribute named "{ccp_method}". {calling_function}() line {caller.lineno} called `__getattribute__('{arg}')`."""
+            return getattr(ccp_ref, arg)
+        except AttributeError:
+            message = f"'{type(self).__name__}' object has no attribute '{arg}'"
             logger.warning(message)
-            raise NotImplementedError(message)
+            raise AttributeError(message)
 
     # This method is on ConfigList()
     @logger.catch(reraise=True)
